@@ -1,5 +1,5 @@
 #!/bin/bash
-
+# берет последний бэкап и разворачивает его в тестовую базу, чтобы убедиться, что архив не битый.
 BACKUP_DIR="/var/backups/postgresql"
 TEST_DB="test_restore_db"
 DB_USER="postgres"
