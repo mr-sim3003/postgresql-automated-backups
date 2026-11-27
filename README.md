@@ -1,4 +1,3 @@
-# postgresql-automated-backups
 # Автоматизация резервного копирования PostgreSQL
 
 ## 📌 Проблема
