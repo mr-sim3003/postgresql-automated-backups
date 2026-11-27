@@ -1,1 +1,7 @@
+# /etc/crontab или crontab -e для пользователя
 
+# Делать бэкап каждый день в 03:00 ночи
+0 3 * * * /bin/bash /path/to/scripts/backup.sh >> /var/log/pg_backup.log 2>&1
+
+# Проверять восстановление бэкапа каждое воскресенье в 04:00 утра
+0 4 * * 0 /bin/bash /path/to/scripts/restore_test.sh >> /var/log/pg_restore_test.log 2>&1
