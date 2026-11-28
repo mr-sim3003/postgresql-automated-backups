@@ -1,30 +1,42 @@
 #!/bin/bash
-# берет последний бэкап и разворачивает его в тестовую базу, чтобы убедиться, что архив не битый.
-BACKUP_DIR="/var/backups/postgresql"
-TEST_DB="test_restore_db"
-DB_USER="postgres"
 
-# Находим самый свежий файл бэкапа
-LATEST_BACKUP=$(ls -t "$BACKUP_DIR"/*.sql.gz | head -n 1)
+# --- Проверка аргументов ---
+if [ "$#" -ne 3 ]; then
+    echo "Использование: $0 <путь_к_проекту> <имя_контейнера_db> <имя_базы>"
+    echo "Пример: $0 /home/user1/finance-tracker db tracker_db"
+    exit 1
+fi
+
+PROJECT_DIR=$1
+DB_CONTAINER=$2
+DB_NAME=$3
+BACKUP_DIR="/var/backups/postgresql"
+TEST_DB="test_restore_${DB_NAME}"
+
+# Находим самый свежий файл бэкапа именно для этой базы
+LATEST_BACKUP=$(ls -t "$BACKUP_DIR"/${DB_NAME}_*.sql.gz 2>/dev/null | head -n 1)
 
 if [ -z "$LATEST_BACKUP" ]; then
-    echo "ОШИБКА: Бэкапы не найдены!"
+    echo "ОШИБКА: Бэкапы для базы $DB_NAME не найдены!"
     exit 1
 fi
 
 echo "[$(date)] Тестирую восстановление из файла: $LATEST_BACKUP"
 
-# Удаляем тестовую БД, если она осталась с прошлого раза, и создаем новую
-dropdb -U "$DB_USER" --if-exists "$TEST_DB"
-createdb -U "$DB_USER" "$TEST_DB"
+cd "$PROJECT_DIR" || exit 1
 
-# Восстанавливаем данные
-gunzip -c "$LATEST_BACKUP" | psql -U "$DB_USER" -d "$TEST_DB" > /dev/null 2>&1
+# Удаляем тестовую БД, если она осталась с прошлого раза
+docker compose exec -T "$DB_CONTAINER" dropdb -U "$DB_USER" --if-exists "$TEST_DB"
+
+# Создаем новую тестовую БД
+docker compose exec -T "$DB_CONTAINER" createdb -U "$DB_USER" "$TEST_DB"
+
+# Восстанавливаем данные из архива
+gunzip -c "$LATEST_BACKUP" | docker compose exec -T "$DB_CONTAINER" psql -U "$DB_USER" -d "$TEST_DB" > /dev/null 2>&1
 
 if [ $? -eq 0 ]; then
     echo "[$(date)] УСПЕХ: Восстановление прошло успешно. Бэкап валиден."
-    # Можно удалить тестовую БД после проверки, чтобы не занимала место
-    dropdb -U "$DB_USER" "$TEST_DB"
+    docker compose exec -T "$DB_CONTAINER" dropdb -U "$DB_USER" "$TEST_DB"
 else
     echo "[$(date)] ОШИБКА: Бэкап поврежден или не может быть восстановлен!" >&2
     exit 1
