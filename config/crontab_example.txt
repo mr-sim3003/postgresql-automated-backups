@@ -1,7 +1,8 @@
-# /etc/crontab или crontab -e для пользователя
+# Пример настройки cron для проекта finance-tracker
 
-# Делать бэкап каждый день в 03:00 ночи
-0 3 * * * /bin/bash /path/to/scripts/backup.sh >> /var/log/pg_backup.log 2>&1
+# Бэкап базы данных каждый день в 03:00
+# Аргументы: <путь_к_проекту> <имя_сервиса_db> <имя_базы>
+0 3 * * * /home/user1/postgresql-automated-backups/scripts/backup.sh /home/user1/finance-tracker db tracker_db >> /var/log/pg_backup.log 2>&1
 
-# Проверять восстановление бэкапа каждое воскресенье в 04:00 утра
-0 4 * * 0 /bin/bash /path/to/scripts/restore_test.sh >> /var/log/pg_restore_test.log 2>&1
+# Проверка восстановления каждое воскресенье в 04:00
+0 4 * * 0 /home/user1/postgresql-automated-backups/scripts/restore_test.sh /home/user1/finance-tracker db tracker_db >> /var/log/pg_restore_test.log 2>&1
