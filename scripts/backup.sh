@@ -1,27 +1,32 @@
 #!/bin/bash
 
-# Настройки 
-BACKUP_DIR="/var/backups/postgresql"
-DB_NAME="my_django_db"
-DB_USER="postgres"
+# --- Проверка аргументов ---
+if [ "$#" -ne 3 ]; then
+    echo "Использование: $0 <путь_к_проекту> <имя_контейнера_db> <имя_базы>"
+    echo "Пример: $0 /home/user1/finance-tracker db tracker_db"
+    exit 1
+fi
 
-# Пароль берем из переменной окружения PGPASSWORD (стандарт для Postgres)
-# Экспорт: export PGPASSWORD='your_password'
+PROJECT_DIR=$1
+DB_CONTAINER=$2
+DB_NAME=$3
+BACKUP_DIR="/var/backups/postgresql"
 
 # Создаем папку, если её нет
 mkdir -p "$BACKUP_DIR"
 
 # Имя файла с текущей датой
 DATE=$(date +"%Y-%m-%d_%H-%M-%S")
-FILENAME="db_backup_${DATE}.sql.gz"
+FILENAME="${DB_NAME}_${DATE}.sql.gz"
 
-echo "[$(date)] Начинаю бэкап базы $DB_NAME..."
+echo "[$(date)] Начинаю бэкап базы $DB_NAME (контейнер: $DB_CONTAINER)..."
 
-# Делаем дамп и сразу сжимаем его через gzip
-pg_dump -U "$DB_USER" -h localhost "$DB_NAME" | gzip > "$BACKUP_DIR/$FILENAME"
+# Переходим в папку проекта и делаем дамп
+cd "$PROJECT_DIR" || exit 1
+docker compose exec -T "$DB_CONTAINER" pg_dump -U "$DB_USER" "$DB_NAME" | gzip > "$BACKUP_DIR/$FILENAME"
 
-# Проверяем, успешно ли прошел дамп
-if [ ${PIPESTATUS[0]} -eq 0 ]; then
+# Проверяем, что файл создался и он не пустой
+if [ -s "$BACKUP_DIR/$FILENAME" ]; then
     echo "[$(date)] Бэкап успешно создан: $FILENAME"
     
     # Удаляем бэкапы старше 7 дней (ротация)
@@ -29,5 +34,6 @@ if [ ${PIPESTATUS[0]} -eq 0 ]; then
     echo "[$(date)] Старые бэкапы (старше 7 дней) удалены."
 else
     echo "[$(date)] ОШИБКА: Не удалось сделать бэкап базы $DB_NAME!" >&2
+    rm -f "$BACKUP_DIR/$FILENAME"
     exit 1
 fi
